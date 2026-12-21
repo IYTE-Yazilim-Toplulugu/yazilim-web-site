@@ -1,4 +1,3 @@
-'use server'
 import supabase from "@/lib/supabase/supabase";
 import { Configuration } from "@/types/types_config";
 

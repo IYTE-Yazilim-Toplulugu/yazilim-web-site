@@ -1,8 +1,21 @@
 'use server';
-import { QuestionFill } from "@/types/types";
-import { getSurveys } from "@/utils/survey_server_util";
-import { User } from "@supabase/supabase-js";
 
-export default async function surveysGet(answeredSurveys: QuestionFill[] | null, is_active: boolean, user: User | null) {
-    return await getSurveys(answeredSurveys, is_active, user);
+import { getCurrentUser, getUserFlags } from "@/lib/auth/guard";
+import { Survey } from "@/types/types";
+import { getSurveys } from "@/utils/survey_server_util";
+
+export default async function surveysGet(
+    answeredSurveyIds: number[]
+): Promise<{ data: Survey[]; error: unknown }> {
+    const safeIds = Array.isArray(answeredSurveyIds)
+        ? answeredSurveyIds.filter(
+              (x): x is number =>
+                  typeof x === "number" && Number.isSafeInteger(x) && x > 0
+          )
+        : [];
+
+    const user = await getCurrentUser();
+    const flags = user ? await getUserFlags(user.id) : null;
+
+    return await getSurveys(safeIds, flags);
 }

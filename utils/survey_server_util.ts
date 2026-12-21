@@ -1,7 +1,11 @@
-'use server';
 import supabase from "@/lib/supabase/supabase";
-import { QuestionFill, Survey } from "@/types/types";
-import { User, UserMetadata } from "@supabase/supabase-js";
+import { Survey } from "@/types/types";
+
+export type SurveyUserFlags = {
+    is_admin: boolean;
+    is_special: boolean;
+    is_student: boolean;
+};
 
 export async function getSurveysAdmin(page: number, query?: string) {
     page--;
@@ -35,24 +39,26 @@ export async function getSurveysAdmin(page: number, query?: string) {
     };
 }
 
-export async function getSurveys(answeredSurveys: QuestionFill[] | null, is_active: boolean, user: User | null) {
+export async function getSurveys(answeredSurveyIds: number[], flags: SurveyUserFlags | null) {
     let query = supabase
         .from("surveys")
-        .select<"*", Survey>();
+        .select<"*", Survey>()
+        .eq("is_active", true);
 
-    if (is_active) {
-        query = query.eq("is_active", true);
-    }
-    const userInfo = user?.user_metadata ?? null
-
-    const filters = getRequirementFilters(userInfo);
+    const filters = getRequirementFilters(flags);
     if (filters.length > 0) {
         query = query.or(filters.join(','));
     }
 
-    if (answeredSurveys && answeredSurveys.length > 0) {
-        const ids = answeredSurveys.map(s => s.survey_id).join(",");
-        query = query.not("id", "in", `(${ids})`);
+    const safeIds = Array.isArray(answeredSurveyIds)
+        ? answeredSurveyIds.filter(
+            (x): x is number =>
+                typeof x === "number" && Number.isSafeInteger(x) && x > 0
+        )
+        : [];
+
+    if (safeIds.length > 0) {
+        query = query.not("id", "in", `(${safeIds.join(",")})`);
     }
 
     const { data, error } = await query;
@@ -73,15 +79,15 @@ export async function getFormCount() {
     return count || 0;
 }
 
-function getRequirementFilters(userMetadata: UserMetadata | null): string[] {
+function getRequirementFilters(flags: SurveyUserFlags | null): string[] {
     const filters = new Set<string>();
 
-    const isStudent = userMetadata?.isStudent;
-    const isAdmin = userMetadata?.isAdmin;
-    const isSpecial = userMetadata?.isSpecial;
-
     filters.add("requirements->>type.is.null");
-    if (!userMetadata) return Array.from(filters);
+    if (!flags) return Array.from(filters);
+
+    const isStudent = flags.is_student === true;
+    const isAdmin = flags.is_admin === true;
+    const isSpecial = flags.is_special === true;
 
     [0, 1, 2, 3, 4].forEach(page => {
         let b = false;
@@ -219,9 +225,13 @@ export async function hasSubmittedCheck(surveyId: number | null, cookieId: strin
 }
 
 export async function getAnsweredSurveys(userId: string | null, cookieId: string | null = null) {
+    if (!userId && !cookieId) {
+        return { data: [], error: null };
+    }
+
     let query = supabase
         .from("survey_answers")
-        .select("*");
+        .select("survey_id");
 
     if (userId) {
         if (cookieId) {
@@ -229,14 +239,14 @@ export async function getAnsweredSurveys(userId: string | null, cookieId: string
         } else {
             query = query.eq('user_id', userId);
         }
-    } else {
+    } else if (cookieId) {
         query = query.eq('cookie_id', cookieId);
     }
 
     const { data, error } = await query;
 
     return {
-        data: data || [],
+        data: (data || []).map((row) => ({ survey_id: row.survey_id as number })),
         error,
     };
 }

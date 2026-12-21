@@ -37,7 +37,7 @@ export default function SurveyPage() {
     // Handler variables
     const [focusedId, setFocusedId] = useState<number | null>(null);
     const [pendingId, setPendingId] = useState<number | null>(null);
-    const [answeredSurveys, setAnsweredSurveys] = useState<QuestionFill[] | null>();
+    const [answeredSurveys, setAnsweredSurveys] = useState<{ survey_id: number }[] | null>();
     const currentSurvey = surveyData.find((s) => s.id === focusedId);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -59,16 +59,9 @@ export default function SurveyPage() {
                 setUserInfo(user);
                 return user;
             })
-            .then((user): Promise<{ user: User | null; data: QuestionFill[] | null }> => {
-                if (!user) {
-                    return getAnsweredSurveyData(null).then((data) => ({
-                        user: null,
-                        data: data ?? null
-                    }));
-                }
-
-                return getAnsweredSurveyData(user.id ?? null).then((data) => ({
-                    user,
+            .then((user): Promise<{ user: User | null; data: { survey_id: number }[] | null }> => {
+                return getAnsweredSurveyData().then((data) => ({
+                    user: user ?? null,
                     data: data ?? null
                 }));
             })
@@ -135,17 +128,17 @@ export default function SurveyPage() {
     }, []);
 
 
-    const fetchSurveyData = async (result: { user: User | null, data: QuestionFill[] | null }) => {
+    const fetchSurveyData = async (result: { user: User | null, data: { survey_id: number }[] | null }) => {
 
         try {
-            const surveyResponse = await surveysGet(result?.data, true, result?.user);
+            const surveyResponse = await surveysGet((result.data ?? []).map(s => s.survey_id));
 
             if (surveyResponse.data && surveyResponse.data.length > 0) {
                 setSurveyData(surveyResponse.data);
             } else {
                 if (surveyResponse.error) {
                     console.error("Error fetching forms data:", surveyResponse.error);
-                    handleErrorCode(surveyResponse.error?.code || "");
+                    handleErrorCode((surveyResponse.error as { code?: string })?.code || "");
                 }
                 setSurveyData([]);
             }
@@ -204,7 +197,7 @@ export default function SurveyPage() {
         }
     }
 
-    const getAnsweredSurveyData = async (userId: string | null) => {
+    const getAnsweredSurveyData = async () => {
         try {
 
             // Get cookie ID for answered surveys check
@@ -217,7 +210,7 @@ export default function SurveyPage() {
                 }
             }
 
-            return answeredSurveysGet(userId, cookieId)
+            return answeredSurveysGet(cookieId)
                 .then(x => {
                     console.log("Answered Surveys:", x);
                     if (x.data && x.data.length > 0) {
@@ -226,7 +219,7 @@ export default function SurveyPage() {
                     }
                     if (x.error) {
                         console.error("Error fetching form answers:", x.error);
-                        handleErrorCode(x.error.code ?? null);
+                        handleErrorCode((x.error as { code?: string | null })?.code ?? null);
                     }
                     return null;
                 })

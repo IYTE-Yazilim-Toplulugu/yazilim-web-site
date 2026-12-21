@@ -35,16 +35,18 @@ export default function ResponsiveHeader() {
 
         setIsMounted(true)
         getUser().then((user) => {
-            setIsAdmin(user?.user_metadata.isAdmin || false)
             setFullName(user?.user_metadata.fullName || null)
+            if (!user?.id) {
+                setIsAdmin(false)
+                setIsSpecial(false)
+            }
             return user?.id
         }).then((id) => {
             if (!id) return
-            const res = getUserInfo(id)
-            console.log(res)
-            return res
+            return getUserInfo(id)
         }).then((res) => {
-            if (!res) return
+            if (!res?.data) return
+            setIsAdmin(res.data.is_admin === true)
             setIsSpecial(res.data.is_special || false)
         })
     }, [pathname])

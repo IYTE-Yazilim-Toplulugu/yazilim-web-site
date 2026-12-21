@@ -1,6 +1,6 @@
 "use client";
 import { toast } from "@/hooks/use-toast";
-import { deleteSurvey } from "@/utils/survey_server_util";
+import SurveyDelete from "./[id]/(server)/survey_delete";
 import { useEffect, useState } from "react";
 import SurveysAll, { SurveyAnswersAll } from "./(server)/surveys_get";
 import { Survey, SurveyAnswers } from "@/types/types";
@@ -74,7 +74,7 @@ export default function AdminSurveysPage() {
         if (!confirm(`Are you sure you want to delete the survey "${title}"? This action cannot be undone.`)) {
             return;
         }
-        const { success, error } = await deleteSurvey(id);
+        const { success, error } = await SurveyDelete(id);
 
         if (success) {
             toast({

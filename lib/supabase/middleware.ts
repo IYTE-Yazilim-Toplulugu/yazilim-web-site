@@ -46,10 +46,9 @@ export async function updateSession(request: NextRequest) {
     }
     else {
         if (!await checkAdministrator(supabase, user)) {
-            /*return new NextResponse(null, {
-                status: 403
-            })*/
-            return NextResponse.error();
+            const url = request.nextUrl.clone()
+            url.pathname = '/'
+            return NextResponse.redirect(url)
         }
     }
 
@@ -63,8 +62,8 @@ async function checkAdministrator(supabase: SupabaseClient, user: User) {
         .select("is_admin")
         .filter("id", "eq", user.id);
 
-    if (info.error || info.data.length === 0)
+    if (info.error || !info.data || info.data.length === 0)
         return false;
 
-    return info.data.at(0)!.is_admin ?? false;
+    return info.data.at(0)!.is_admin === true;
 }

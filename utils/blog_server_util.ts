@@ -1,8 +1,14 @@
-'use server';
 import supabase from "@/lib/supabase/supabase";
 import { Blog } from "@/types/types_blog";
-import { getUser } from "./user_client_util";
-import { getUser as getUserById } from "./user_server_util";
+
+const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+};
+
+const MAX_BLOG_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export async function getBlogsAdmin(page: number, query?: string) {
     page--;
@@ -97,34 +103,31 @@ export async function deleteBlog(id: number) {
     return { data: data || [], error: null };
 }
 
-export async function getBlogAuthor(id: string) {
-    let data;
-    if (id === undefined) {
-        data = await getUser()
-    } else {
-        data = await getUserById(id)
-    }
-
-    if (data) {
-        return { data: data.id, error: null };
-    }
-    return { data: null, error: "Author not found" };
-}
-
 export async function imageUploadBlog(file: File) {
-    const ext = file.name.split('.').pop();
+    if (
+        !(file instanceof Blob) ||
+        typeof file.size !== "number" ||
+        file.size === 0 ||
+        file.size > MAX_BLOG_IMAGE_BYTES ||
+        typeof file.type !== "string" ||
+        !Object.prototype.hasOwnProperty.call(ALLOWED_IMAGE_MIME_TO_EXT, file.type)
+    ) {
+        return { filepath: null, error: { message: "INVALID_FILE" } };
+    }
+
+    const ext = ALLOWED_IMAGE_MIME_TO_EXT[file.type];
     const fileName = `${(Math.random() + 1) * (10 ** 16)}.${ext}`;
     const filePath = `${fileName}`;
 
     const { error } = await supabase.storage
         .from("blog-images")
-        .upload(filePath, file);
+        .upload(filePath, file, { contentType: file.type });
 
     if (error) {
-        return { "filepath": null, "error": error };
+        return { filepath: null, error };
     }
     return {
-        "filepath": filePath,
-        "error": null,
-    }
+        filepath: filePath,
+        error: null,
+    };
 }

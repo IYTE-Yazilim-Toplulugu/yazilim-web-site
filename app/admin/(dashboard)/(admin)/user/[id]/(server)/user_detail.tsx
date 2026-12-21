@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAdmin } from "@/lib/auth/guard";
 import supabase from "@/lib/supabase/supabase"
 import { getUser } from "@/utils/user_server_util";
 
@@ -20,6 +21,7 @@ async function fetchDepartments(): Promise<Department[] | undefined>{
 }
 
 export default async function UserDetailServer(id: string){
+    await requireAdmin();
     const userDetail = await getUser(id);
     const departments = await fetchDepartments();
     return {
