@@ -1,0 +1,78 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, it, expect } from "vitest";
+
+const ROOT = process.cwd();
+const IGNORED_DIRS = new Set(["node_modules", ".next", ".git"]);
+
+function walkTsFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (IGNORED_DIRS.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkTsFiles(full));
+    } else if (entry.isFile() && /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(entry.name)) {
+      results.push(full);
+    }
+  }
+  return results.sort();
+}
+
+function stripComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
+}
+
+describe("Senaryo 24: Statik denetim", () => {
+  it("hicbir 'use client' dosyasi *_server_util veya lib/supabase/supabase import etmez", () => {
+    const dirs = ["app", "components", "hooks", "utils", "lib"];
+    const violations: string[] = [];
+
+    for (const d of dirs) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const raw = readFileSync(file, "utf8");
+        const clean = stripComments(raw);
+        if (!/^\s*["']use client["']/.test(clean)) continue;
+
+        const importRe =
+          /(?:import\s+[\s\S]*?from\s*|import\s*\(|require\s*\()\s*["']([^"']+)["']/g;
+        let match: RegExpExecArray | null;
+        while ((match = importRe.exec(clean)) !== null) {
+          const target = match[1];
+          if (
+            /_server_util\b/.test(target) ||
+            /lib\/supabase\/supabase\b/.test(target)
+          ) {
+            violations.push(`${path.relative(ROOT, file)} -> ${target}`);
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("utils/ ve lib/ altinda 'use server' ile baslayan dosya yoktur", () => {
+    const violations: string[] = [];
+
+    for (const d of ["utils", "lib"]) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const raw = readFileSync(file, "utf8");
+        const clean = stripComments(raw);
+        if (/^\s*["']use server["']/.test(clean)) {
+          violations.push(path.relative(ROOT, file));
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("app/blog/(server)/blog_user_get.tsx dosyasi yoktur", () => {
+    const target = path.join(ROOT, "app", "blog", "(server)", "blog_user_get.tsx");
+    expect(existsSync(target)).toBe(false);
+  });
+});
