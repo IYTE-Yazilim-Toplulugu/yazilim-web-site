@@ -201,28 +201,138 @@ export function createMockServiceSupabase() {
   };
 }
 
+type AuthMethod =
+  | "signInWithPassword"
+  | "signUp"
+  | "verifyOtp"
+  | "resend"
+  | "signOut";
+
+type AuthCall = {
+  method: AuthMethod;
+  args: unknown[];
+};
+
 export function createMockServerAuth() {
   let currentUser: User | null = null;
   let authError: unknown = null;
 
+  const authCalls: AuthCall[] = [];
+  const authResponses = new Map<AuthMethod, { data: unknown; error: unknown }>();
+  const authThrows = new Map<AuthMethod, Error>();
+  let departmentSlugs: string[] = [];
+  let departmentError: unknown = null;
+  const departmentQueries: { slug: unknown }[] = [];
+
+  function makeAuthMethod(method: AuthMethod) {
+    return async (...args: unknown[]) => {
+      authCalls.push({ method, args });
+      const thrown = authThrows.get(method);
+      if (thrown) throw thrown;
+      const response = authResponses.get(method);
+      if (response) return response;
+      return { data: {}, error: null };
+    };
+  }
+
+  const auth = {
+    getUser: async () => ({
+      data: { user: authError ? null : currentUser },
+      error: authError,
+    }),
+    signInWithPassword: makeAuthMethod("signInWithPassword"),
+    signUp: makeAuthMethod("signUp"),
+    verifyOtp: makeAuthMethod("verifyOtp"),
+    resend: makeAuthMethod("resend"),
+    signOut: makeAuthMethod("signOut"),
+  };
+
+  function from(table: string) {
+    let queriedSlug: unknown = undefined;
+    const chain: Record<string, unknown> = {};
+    chain.select = (..._args: unknown[]) => chain;
+    chain.eq = (column: unknown, value: unknown) => {
+      if (table === "departments" && column === "slug") {
+        queriedSlug = value;
+        departmentQueries.push({ slug: value });
+      }
+      return chain;
+    };
+    chain.maybeSingle = async () => {
+      if (departmentError) return { data: null, error: departmentError };
+      if (
+        typeof queriedSlug === "string" &&
+        departmentSlugs.includes(queriedSlug)
+      ) {
+        return { data: { slug: queriedSlug }, error: null };
+      }
+      return { data: null, error: null };
+    };
+    chain.single = chain.maybeSingle;
+    chain.then = (
+      onFulfilled?: (value: unknown) => unknown,
+      onRejected?: (reason: unknown) => unknown
+    ) => {
+      const result = departmentError
+        ? { data: null, error: departmentError }
+        : {
+            data: departmentSlugs.map((slug) => ({ slug })),
+            error: null,
+          };
+      return Promise.resolve(result).then(onFulfilled, onRejected);
+    };
+    chain.catch = (onRejected?: (reason: unknown) => unknown) => {
+      const result = departmentError
+        ? { data: null, error: departmentError }
+        : {
+            data: departmentSlugs.map((slug) => ({ slug })),
+            error: null,
+          };
+      return Promise.resolve(result).catch(onRejected);
+    };
+    return chain;
+  }
+
   const createServer = async () => ({
-    auth: {
-      getUser: async () => ({
-        data: { user: authError ? null : currentUser },
-        error: authError,
-      }),
-    },
+    auth,
+    from,
   });
 
   return {
     createServer,
+    authCalls,
+    departmentQueries,
     setUser(user: User | null, error: unknown = null) {
       currentUser = user;
       authError = error;
     },
+    setAuthResponse(
+      method: AuthMethod,
+      response: { data: unknown; error: unknown }
+    ) {
+      authResponses.set(method, response);
+    },
+    setAuthThrow(method: AuthMethod, err: Error) {
+      authThrows.set(method, err);
+    },
+    setDepartments(slugs: string[] | { error: unknown }) {
+      if (Array.isArray(slugs)) {
+        departmentSlugs = [...slugs];
+        departmentError = null;
+      } else {
+        departmentSlugs = [];
+        departmentError = slugs.error;
+      }
+    },
     reset() {
       currentUser = null;
       authError = null;
+      authCalls.length = 0;
+      authResponses.clear();
+      authThrows.clear();
+      departmentSlugs = [];
+      departmentError = null;
+      departmentQueries.length = 0;
     },
   };
 }

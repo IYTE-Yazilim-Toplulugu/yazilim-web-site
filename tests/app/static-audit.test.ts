@@ -76,3 +76,26 @@ describe("Senaryo 24: Statik denetim", () => {
     expect(existsSync(target)).toBe(false);
   });
 });
+
+describe("Senaryo 18: Eski giris akisi kalintilari", () => {
+  it("S18: app, components, lib, utils altinda postMessage/onmessage/yazilim-web-site-kayit yoktur; lib/auth.ts ve app/logout/page.tsx yoktur", () => {
+    const violations: string[] = [];
+
+    for (const d of ["app", "components", "lib", "utils"]) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const raw = readFileSync(file, "utf8");
+        if (/postMessage|onmessage|yazilim-web-site-kayit/.test(raw)) {
+          violations.push(path.relative(ROOT, file));
+        }
+      }
+    }
+
+    const removedFiles = [
+      path.join("lib", "auth.ts"),
+      path.join("app", "logout", "page.tsx"),
+    ].filter((rel) => existsSync(path.join(ROOT, rel)));
+
+    expect(violations).toEqual([]);
+    expect(removedFiles).toEqual([]);
+  });
+});
