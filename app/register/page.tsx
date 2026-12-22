@@ -1,33 +1,31 @@
-"use client"
+import { redirect } from "next/navigation";
+import { createServer } from "@/lib/supabase/server";
+import RegisterForm from "@/components/auth/register-form";
 
-import { handleAuthMessage } from "@/lib/auth";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
-import { getUser } from "@/utils/user_client_util";
+type DepartmentOption = {
+    name: string;
+    slug: string;
+};
 
-const _Register = function () {
+export default async function RegisterPage() {
+    const supabase = await createServer();
+    const { data: userData } = await supabase.auth.getUser();
 
-    const params = useSearchParams();
-    const msg = params.get("msg");
+    if (userData?.user)
+        redirect("/");
 
-    useEffect(() => {
-        getUser().then(x => {
-            if (x && window)
-                window.location.href = '/';
-        });
-    }, [window.location]);
+    const { data, error } = await supabase
+        .from("departments")
+        .select("name, slug");
 
-    handleAuthMessage(window);
+    const departments: DepartmentOption[] = Array.isArray(data)
+        ? (data as DepartmentOption[])
+        : [];
 
     return (
-        <div>
-            <iframe className="w-dvw h-dvh" src={"https://yazilim-web-site-kayit.vercel.app/register" + (msg != null ? "?msg=" + msg : "")}>
-
-            </iframe>
-        </div>
+        <RegisterForm
+            departments={departments}
+            departmentsError={!!error}
+        />
     );
 }
-
-const Register = () => (<Suspense><_Register></_Register></Suspense>)
-
-export default Register;

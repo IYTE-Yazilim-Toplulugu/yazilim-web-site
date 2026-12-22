@@ -1,46 +1,20 @@
-"use client"
+import { redirect } from "next/navigation";
+import { createServer } from "@/lib/supabase/server";
+import LoginForm from "@/components/auth/login-form";
 
-import { handleAuthMessage } from "@/lib/auth";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { getUser } from "@/utils/user_client_util";
-import Loading from "@/components/loading";
+export default async function LoginPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+    const supabase = await createServer();
+    const { data } = await supabase.auth.getUser();
 
+    if (data?.user)
+        redirect("/");
 
-const _Login = function () {
-    const params = useSearchParams();
-    const msg = params.get("msg");
-    const rel = params.get("reload");
-    const [loading, setLoading] = useState(true);
+    const params = await searchParams;
+    const reload = params.reload === "true";
 
-    if (typeof window !== "undefined") {
-        if (rel === 'true') {
-            window.location.href = '/login';
-            //window.location.reload();
-        }
-
-        useEffect(() => {
-            getUser().then(x => {
-                if (x && window)
-                    window.location.href = '/';
-            });
-            setLoading(false);
-        }, [window.location]);
-
-        handleAuthMessage(window);
-    }
-
-    if (loading) return <Loading />
-
-    return (
-        <div>
-            <iframe className="w-dvw h-dvh" src={"https://yazilim-web-site-kayit.vercel.app/login" + (msg != null ? "?msg=" + msg : "")}>
-
-            </iframe>
-        </div>
-    )
+    return <LoginForm reload={reload} />;
 }
-
-const Login = () => (<Suspense><_Login></_Login></Suspense>)
-
-export default Login;

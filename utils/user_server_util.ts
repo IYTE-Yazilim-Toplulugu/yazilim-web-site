@@ -2,65 +2,172 @@ import { createServer } from "@/lib/supabase/server";
 import supabase from "@/lib/supabase/supabase";
 import { AuthError, UserResponse } from "@supabase/auth-js";
 import { UserInfo } from "@/types/types_user";
+import {
+    AUTH_ERRORS,
+    type AuthErrorCode,
+    type AuthResult,
+    confirmSchema,
+    loginSchema,
+    registerSchema,
+    resendSchema,
+} from "@/lib/auth/schemas";
 
 const pageSize = 50;
 
-export async function register(data: any) {
-    const supabase = await createServer();
-
-    if (!await supabase.auth.getSession() && await supabase.auth.signOut()) {
-        console.log("register could not be completed: error while signing out");
-        return "sign out error";
-    }
-
-    const toSend = {
-        email: data.email,
-        password: data.password,
-        options: {}
-    };
-
-    delete data.password;
-
-    toSend.options = {
-        data: data
-        // sending email password and phone does not affect the security
-        // since supabase trigger ignoring them
-    }
-
-    const response = await supabase.auth.signUp(toSend);
-
-    if (response.error) {
-        if (response.error.code === "user_already_exists")
-            console.log("error while registering user: user already exists");
-        else
-            console.log("error while registering user: %s", JSON.stringify(response.error));
-        return response.error.message;
-    }
-
-    //await supabase.auth.setSession(response.data.session!);
-    return null;
+function authError(code: AuthErrorCode): AuthResult {
+    return { ok: false, error: AUTH_ERRORS[code], code };
 }
 
-export async function login(data: any) {
-    const supabase = await createServer();
+function mapSupabaseErrorCode(
+    error: unknown,
+    fallback: AuthErrorCode
+): AuthErrorCode {
+    const code =
+        typeof error === "object" && error !== null && "code" in error
+            ? (error as { code?: unknown }).code
+            : undefined;
 
-    if (!await supabase.auth.getSession() && await supabase.auth.signOut()) {
-        console.log("sign in could not be completed: error while signing out");
-        return "sign out error";
+    switch (code) {
+        case "invalid_credentials":
+            return "invalid_credentials";
+        case "email_not_confirmed":
+            return "email_not_confirmed";
+        case "user_already_exists":
+        case "email_exists":
+            return "user_already_exists";
+        case "over_request_rate_limit":
+        case "over_email_send_rate_limit":
+            return "rate_limited";
+        default:
+            return fallback;
     }
+}
 
-    const response = await supabase.auth.signInWithPassword({
-        email: data.email,
-        phone: data.phone,
-        password: data.password,
-    });
+export async function register(data: unknown): Promise<AuthResult> {
+    const parsed = registerSchema.safeParse(data);
+    if (!parsed.success)
+        return authError("invalid_input");
 
-    if (response.error) {
-        console.log("error while signing in: %s", JSON.stringify(response.error));
-        return response.error.message;
+    const input = parsed.data;
+
+    try {
+        const server = await createServer();
+
+        if (input.department) {
+            const { data: department, error: departmentError } = await server
+                .from("departments")
+                .select("slug")
+                .eq("slug", input.department)
+                .maybeSingle();
+
+            if (departmentError || !department)
+                return authError("invalid_input");
+        }
+
+        const profile = {
+            fullName: input.fullName,
+            isStudent: input.isStudent,
+            fromIZTECH: input.fromIZTECH,
+            ...(input.schoolNumber !== undefined
+                ? { schoolNumber: input.schoolNumber }
+                : {}),
+            ...(input.department !== undefined
+                ? { department: input.department }
+                : {}),
+            ...(input.place !== undefined ? { place: input.place } : {}),
+            phone: input.phone,
+        };
+
+        const response = await server.auth.signUp({
+            email: input.email,
+            password: input.password,
+            options: { data: profile },
+        });
+
+        if (response.error) {
+            return authError(
+                mapSupabaseErrorCode(response.error, "unknown")
+            );
+        }
+
+        return response.data?.session
+            ? { ok: true, next: "home" }
+            : { ok: true, next: "check_email" };
+    } catch {
+        return authError("unknown");
     }
+}
 
-    return null;
+export async function login(data: unknown): Promise<AuthResult> {
+    const parsed = loginSchema.safeParse(data);
+    if (!parsed.success)
+        return authError("invalid_input");
+
+    try {
+        const server = await createServer();
+        const response = await server.auth.signInWithPassword({
+            email: parsed.data.email,
+            password: parsed.data.password,
+        });
+
+        if (response.error) {
+            return authError(
+                mapSupabaseErrorCode(response.error, "unknown")
+            );
+        }
+
+        return { ok: true, next: "home" };
+    } catch {
+        return authError("unknown");
+    }
+}
+
+export async function confirmEmail(data: unknown): Promise<AuthResult> {
+    const parsed = confirmSchema.safeParse(data);
+    if (!parsed.success)
+        return authError("confirm_failed");
+
+    try {
+        const server = await createServer();
+        const response = await server.auth.verifyOtp({
+            type: parsed.data.type,
+            token_hash: parsed.data.token_hash,
+        });
+
+        if (response.error) {
+            return authError(
+                mapSupabaseErrorCode(response.error, "confirm_failed")
+            );
+        }
+
+        return { ok: true, next: "home" };
+    } catch {
+        return authError("unknown");
+    }
+}
+
+export async function resendConfirmation(data: unknown): Promise<AuthResult> {
+    const parsed = resendSchema.safeParse(data);
+    if (!parsed.success)
+        return authError("invalid_input");
+
+    try {
+        const server = await createServer();
+        const response = await server.auth.resend({
+            type: "signup",
+            email: parsed.data.email,
+        });
+
+        if (response.error) {
+            const code = mapSupabaseErrorCode(response.error, "unknown");
+            if (code === "rate_limited")
+                return authError("rate_limited");
+        }
+
+        return { ok: true, next: "check_email" };
+    } catch {
+        return authError("unknown");
+    }
 }
 
 export async function signOut() {

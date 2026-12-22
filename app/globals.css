@@ -769,6 +769,22 @@ span.flatpickr-weekday,
     right: 0;
 }
 
+/* Auth form fade */
+@keyframes fadeInGradient {
+    from {
+        opacity: 0.4;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.fade-right {
+    background: linear-gradient(to left, var(--background), transparent);
+    animation: fadeInGradient 1s ease-out forwards;
+}
+
 /* FullCalendar Styles */
 .fc .fc-view-harness {
     max-width: 100%;
