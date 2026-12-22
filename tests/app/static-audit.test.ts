@@ -99,3 +99,61 @@ describe("Senaryo 18: Eski giris akisi kalintilari", () => {
     expect(removedFiles).toEqual([]);
   });
 });
+
+describe("Grup 4: Service key ve temizlik", () => {
+  it("G4-10 service key modulu server-only ile baslar", () => {
+    const file = path.join(ROOT, "lib", "supabase", "supabase.ts");
+    const clean = stripComments(readFileSync(file, "utf8")).trimStart();
+
+    expect(clean).toMatch(/^import\s+["']server-only["']\s*;?/);
+  });
+
+  it("G4-11 app, components, hooks, lib, utils altinda NEXT_PUBLIC_ ile baslayip SERVICE ya da SECRET iceren degisken yoktur", () => {
+    const violations: string[] = [];
+    const pattern = /\bNEXT_PUBLIC_[A-Z0-9_]*(?:SERVICE|SECRET)[A-Z0-9_]*\b/g;
+
+    for (const d of ["app", "components", "hooks", "lib", "utils"]) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const clean = stripComments(readFileSync(file, "utf8"));
+        const matches = clean.match(pattern);
+        if (matches) {
+          for (const match of matches) {
+            violations.push(`${path.relative(ROOT, file)} -> ${match}`);
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("G4-12 app/api/notifications/route.ts yoktur ve kodda resend paketini import eden dosya kalmamistir", () => {
+    const removedFile = path.join(
+      ROOT,
+      "app",
+      "api",
+      "notifications",
+      "route.ts"
+    );
+    expect(existsSync(removedFile)).toBe(false);
+
+    const violations: string[] = [];
+    const importRe =
+      /(?:import\s+[\s\S]*?from\s*|import\s*\(|import\s+|require\s*\()\s*["']([^"']+)["']/g;
+
+    for (const d of ["app", "components", "hooks", "lib", "utils"]) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const clean = stripComments(readFileSync(file, "utf8"));
+        let match: RegExpExecArray | null;
+        while ((match = importRe.exec(clean)) !== null) {
+          const target = match[1];
+          if (target === "resend" || target.startsWith("resend/")) {
+            violations.push(`${path.relative(ROOT, file)} -> ${target}`);
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+});
