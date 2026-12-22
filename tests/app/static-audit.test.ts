@@ -157,3 +157,23 @@ describe("Grup 4: Service key ve temizlik", () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe("Cikis yalniz POST form ile yapilir", () => {
+  it("S17c: hicbir href /logout'a gitmez; header'da POST /logout formu vardir", () => {
+    const violations: string[] = [];
+    for (const d of ["app", "components"]) {
+      for (const file of walkTsFiles(path.join(ROOT, d))) {
+        const clean = stripComments(readFileSync(file, "utf8"));
+        if (/href=(?:"\/logout|\{[^}]*["'`]\/logout)/.test(clean))
+          violations.push(path.relative(ROOT, file));
+      }
+    }
+    expect(violations).toEqual([]);
+
+    const header = readFileSync(
+      path.join(ROOT, "components", "responsive-header.tsx"),
+      "utf8"
+    );
+    expect(header).toMatch(/<form action="\/logout" method="post"/);
+  });
+});

@@ -118,13 +118,13 @@ describe("E-posta onayi ve cikis", () => {
     expect(JSON.stringify(limited)).not.toContain("RAW_RATE");
   });
 
-  it("S17: /logout signOut cagirir ve sitenin kendi origininde /login?reload=true adresine yonlendirir; hata verse de yonlendirir", async () => {
-    const { GET } = await import("@/app/logout/route");
+  it("S17: POST /logout signOut cagirir ve sitenin kendi origininde /login?reload=true adresine yonlendirir; hata verse de yonlendirir", async () => {
+    const { POST } = await import("@/app/logout/route");
     const requestUrl = "https://www.yazilimiyte.com/logout";
     const expectedLocation =
       "https://www.yazilimiyte.com/login?reload=true";
 
-    const response = await GET(new NextRequest(requestUrl));
+    const response = await POST(new NextRequest(requestUrl, { method: "POST" }));
     expect(serverAuth.authCalls.some((c) => c.method === "signOut")).toBe(
       true
     );
@@ -132,23 +132,23 @@ describe("E-posta onayi ve cikis", () => {
     expect(new URL(response.headers.get("location")!).origin).toBe(
       "https://www.yazilimiyte.com"
     );
-    expect(response.status).toBeGreaterThanOrEqual(300);
-    expect(response.status).toBeLessThan(400);
+    // 303: the browser must follow with GET; 307 would POST to /login.
+    expect(response.status).toBe(303);
 
     serverAuth.reset();
     serverAuth.setAuthResponse("signOut", {
       data: {},
       error: { code: "x", message: "signout failed RAW" },
     });
-    const errorResponse = await GET(new NextRequest(requestUrl));
+    const errorResponse = await POST(new NextRequest(requestUrl, { method: "POST" }));
     expect(
       serverAuth.authCalls.some((c) => c.method === "signOut")
     ).toBe(true);
     expect(errorResponse.headers.get("location")).toBe(expectedLocation);
 
     serverAuth.reset();
-    const localResponse = await GET(
-      new NextRequest("http://localhost:3000/logout")
+    const localResponse = await POST(
+      new NextRequest("http://localhost:3000/logout", { method: "POST" })
     );
     expect(localResponse.headers.get("location")).toBe(
       "http://localhost:3000/login?reload=true"
@@ -156,7 +156,13 @@ describe("E-posta onayi ve cikis", () => {
 
     serverAuth.reset();
     serverAuth.setAuthThrow("signOut", new Error("network RAW"));
-    const throwResponse = await GET(new NextRequest(requestUrl));
+    const throwResponse = await POST(new NextRequest(requestUrl, { method: "POST" }));
     expect(throwResponse.headers.get("location")).toBe(expectedLocation);
+  });
+
+  it("S17b: /logout GET ile cikis yapmaz (Next.js link on yuklemesi oturumu kapatmamali)", async () => {
+    const route = await import("@/app/logout/route");
+    expect(Object.keys(route)).not.toContain("GET");
+    expect(Object.keys(route)).toContain("POST");
   });
 });

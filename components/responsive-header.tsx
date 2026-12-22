@@ -238,16 +238,30 @@ export default function ResponsiveHeader() {
                                         {!isScrolled && <div className="lg:absolute lg:top-16 lg:right-4 2xl:flex 2xl:static">
                                             <LanguageSwitcher />
                                         </div>}
-                                        <Link href={fullName ? "/logout" : "/login"} >
-                                            <Button
-                                                variant="outline"
-                                                size="icon"
-                                                className="p-4 w-fit"
-                                                aria-label="login"
-                                            >
-                                                {fullName ? t("rside.logout") : t("rside.login")}
-                                            </Button>
-                                        </Link>
+                                        {fullName ? (
+                                            <form action="/logout" method="post">
+                                                <Button
+                                                    type="submit"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="p-4 w-fit"
+                                                    aria-label="logout"
+                                                >
+                                                    {t("rside.logout")}
+                                                </Button>
+                                            </form>
+                                        ) : (
+                                            <Link href="/login">
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="p-4 w-fit"
+                                                    aria-label="login"
+                                                >
+                                                    {t("rside.login")}
+                                                </Button>
+                                            </Link>
+                                        )}
                                         <a
                                             href="https://iztech-run.vercel.app"
                                             target="_blank"
@@ -330,15 +344,23 @@ export default function ResponsiveHeader() {
                                 transition={{ duration: 0.3, delay: 10 * 0.05 }}
                             >
                                 {isMobile && (
-                                    <Link href={fullName ? "/logout" : "/login"} >
-                                        <div className="p-1 -mt-1.5 mb-2
+                                    fullName ? (
+                                        <form action="/logout" method="post">
+                                            <button type="submit" className="p-1 -mt-1.5 mb-2
                                         relative transition-colors hover:text-primary w-fit 
-                                        after:absolute after:bottom-[-4px] after:left-0 after:h-[2px] after:w-0 after:bg-primary after:transition-all hover:after:w-full"
-                                            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-                                        >
-                                            {fullName ? t("rside.logout") : t("rside.login")}
-                                        </div>
-                                    </Link>
+                                        after:absolute after:bottom-[-4px] after:left-0 after:h-[2px] after:w-0 after:bg-primary after:transition-all hover:after:w-full cursor-pointer">
+                                                {t("rside.logout")}
+                                            </button>
+                                        </form>
+                                    ) : (
+                                        <Link href="/login">
+                                            <div className="p-1 -mt-1.5 mb-2
+                                        relative transition-colors hover:text-primary w-fit 
+                                        after:absolute after:bottom-[-4px] after:left-0 after:h-[2px] after:w-0 after:bg-primary after:transition-all hover:after:w-full">
+                                                {t("rside.login")}
+                                            </div>
+                                        </Link>
+                                    )
                                 )}
                                 {isAdmin && (
                                     <Link href="/admin">
