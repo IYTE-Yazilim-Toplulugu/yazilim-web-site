@@ -33,6 +33,13 @@ npm install
 npm run dev
 ```
 
+#### Environment variables
+
+- `NEXT_PUBLIC_SUPABASE_URL` — The URL of your Supabase project.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — The public Supabase key used by the browser client.
+- `SUPABASE_SERVICE_ROLE_KEY` — The Supabase service role key, used on the server only; never prefix this variable with `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_WHATSAPP_URL` — The WhatsApp link used on the site.
+
 #### 📂 Project Structure
 ```plaintext
 📦 project-root
