@@ -247,6 +247,19 @@
         "active": "Active",
         "pending": "Pending"
     },
+    "isletme": {
+        "title": "Orange Tick QR",
+        "subtitle": "Ask your customer to scan this code with their phone to use the discount.",
+        "code": "Session code",
+        "loading": "Loading",
+        "qr_label": "QR code for the customer to scan",
+        "time_left": "Time left",
+        "wake_lock": {
+            "title": "The screen may turn off",
+            "unsupported": "This browser cannot keep the screen on. Set a longer screen timeout in your device settings.",
+            "blocked": "The device did not allow the screen to stay on. If battery saver is on, turn it off and reload the page."
+        }
+    },
     "error": {
         "404": {
             "title": "Not Found",

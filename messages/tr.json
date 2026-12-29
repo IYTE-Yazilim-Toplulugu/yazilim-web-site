@@ -247,6 +247,19 @@
         "active": "Aktif",
         "pending": "Beklemede"
     },
+    "isletme": {
+        "title": "Turuncu Tik QR",
+        "subtitle": "Müşteriniz indirimi kullanmak için bu kodu telefonuyla okutsun.",
+        "code": "Oturum kodu",
+        "loading": "Yükleniyor",
+        "qr_label": "Müşterinin okutacağı QR kod",
+        "time_left": "Kalan süre",
+        "wake_lock": {
+            "title": "Ekran kendiliğinden kapanabilir",
+            "unsupported": "Bu tarayıcı ekranı açık tutamıyor. Cihaz ayarlarından ekranın kapanma süresini uzatın.",
+            "blocked": "Cihaz ekranı açık tutmaya izin vermedi. Pil tasarrufu açıksa kapatıp sayfayı yenileyin."
+        }
+    },
     "error": {
         "404": {
             "title": "Bulunamadı",
