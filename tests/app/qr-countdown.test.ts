@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { formatSeconds, remainingSeconds } from "@/utils/qr_countdown_util";
 
-const EXPIRES_AT = "2026-12-20T12:01:00Z";
 const at = (iso: string) => new Date(iso).getTime();
+const ENDS_AT = at("2026-12-20T12:01:00Z");
 
 describe("remainingSeconds", () => {
   it.each([
@@ -12,7 +12,7 @@ describe("remainingSeconds", () => {
     ["2026-12-20T12:01:00.000Z", 0],
     ["2026-12-20T12:30:00.000Z", 0], // sekme uzun sure arkada kaldiysa eksiye dusmez
   ])("%s aninda %i saniye kalir", (now, expected) => {
-    expect(remainingSeconds(EXPIRES_AT, at(now))).toBe(expected);
+    expect(remainingSeconds(ENDS_AT, at(now))).toBe(expected);
   });
 });
 

@@ -1,28 +1,53 @@
-import { QrSession } from "@/types/types_qr";
+import { QrConfirmation, QrSession, QrSessionStatus } from "@/types/types_qr";
+import { mockQrFetch } from "@/utils/isletme_mock_util";
 
-// MOCK: gerçek sunucu gelince (#37) yalnızca bu dosya değişecek.
+// MOCK: #35 hazır olunca sahte sunucu yerine gerçek fetch (adres ve Bearer ile) buraya gelecek.
+const qrFetch: (path: string, init: RequestInit) => Promise<Response> = mockQrFetch;
 
-// Sözleşmede süre henüz kesinleşmedi (60-120 sn).
-export const MOCK_SESSION_SECONDS = 60;
+// Sunucu bu sürede cevap vermezse vazgeç; yoksa ekran sonsuza kadar bekler.
+const TIMEOUT_MS = 10_000;
 
-// Müşteri ile işletme kodu gözle karşılaştırır; karışan 0/O ve 1/I yok.
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function randomBytes(length: number) {
-    return Array.from(crypto.getRandomValues(new Uint8Array(length)));
+// code: sözleşmedeki hata kodlarından biri ya da
+// network_error (sunucuya ulaşılamadı), unknown_error (yanıt anlaşılamadı)
+export class QrApiError extends Error {
+    constructor(public code: string) {
+        super(code);
+        this.name = "QrApiError";
+    }
 }
 
-function randomHex(byteLength: number) {
-    return randomBytes(byteLength).map((b) => b.toString(16).padStart(2, "0")).join("");
+export function errorCode(error: unknown) {
+    return error instanceof QrApiError ? error.code : "unknown_error";
 }
 
-// Gerçek API'de discountId istek gövdesinde gidecek: { "discount_id": 12 }
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function createQrSession(discountId: number): Promise<QrSession> {
-    return {
-        session_id: `mock-${randomHex(8)}`,
-        qr_url: `${window.location.origin}/orange-tick/qr?t=${randomHex(32)}`,
-        session_code: randomBytes(4).map((b) => CODE_CHARS[b % CODE_CHARS.length]).join(""),
-        expires_at: new Date(Date.now() + MOCK_SESSION_SECONDS * 1000).toISOString(),
-    };
+async function request<T>(method: "GET" | "POST", path: string, body?: object): Promise<T> {
+    let response: Response;
+    try {
+        response = await qrFetch(path, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: body && JSON.stringify(body),
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+    } catch {
+        throw new QrApiError("network_error");
+    }
+
+    const data = await response.json().catch(() => null);
+    if (response.ok && data) return data;
+
+    // Hata gövdesinin şekli sözleşmede yok; FastAPI'nin varsayılanı { "detail": "..." }.
+    throw new QrApiError(typeof data?.detail === "string" ? data.detail : "unknown_error");
+}
+
+export function createQrSession(discountId: number) {
+    return request<QrSession>("POST", "/qr/sessions", { discount_id: discountId });
+}
+
+export function getQrSession(sessionId: string) {
+    return request<QrSessionStatus>("GET", `/qr/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+export function confirmQrSession(sessionId: string) {
+    return request<QrConfirmation>("POST", `/qr/sessions/${encodeURIComponent(sessionId)}/confirm`);
 }

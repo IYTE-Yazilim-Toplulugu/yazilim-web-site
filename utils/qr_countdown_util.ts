@@ -1,7 +1,6 @@
 // "now" parametre olarak gelir; böylece testte istediğimiz anı verebiliriz.
-export function remainingSeconds(expiresAt: string, now: number) {
-    const ms = new Date(expiresAt).getTime() - now;
-    return Math.max(0, Math.ceil(ms / 1000));
+export function remainingSeconds(endsAt: number, now: number) {
+    return Math.max(0, Math.ceil((endsAt - now) / 1000));
 }
 
 // 42 -> "0:42"
