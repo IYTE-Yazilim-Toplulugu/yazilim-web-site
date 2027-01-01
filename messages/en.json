@@ -254,6 +254,37 @@
         "loading": "Loading",
         "qr_label": "QR code for the customer to scan",
         "time_left": "Time left",
+        "scanned": {
+            "title": "Customer scanned the code",
+            "customer": "Customer",
+            "school_number": "Student no.",
+            "discount": "Discount",
+            "compare": "Confirm if this code matches the one on the customer's phone.",
+            "confirm": "Confirm",
+            "cancel": "Cancel",
+            "not_confirmed": "Not confirmed",
+            "unverified": "Could not verify the confirmation"
+        },
+        "confirmed": {
+            "title": "Discount confirmed",
+            "next": "A new QR code will open shortly."
+        },
+        "error": {
+            "title": "Cannot show the QR code",
+            "retry": "Try again",
+            "auto_retry": "It also retries by itself every few seconds."
+        },
+        "errors": {
+            "network_error": "Cannot reach the server. Check your internet connection.",
+            "not_authenticated": "You have been signed out. Sign in again.",
+            "not_merchant": "This account is not a business account.",
+            "wrong_restaurant": "This belongs to another business.",
+            "token_not_found": "This code is no longer valid. Open a new QR code.",
+            "token_expired": "This code has expired. Open a new QR code.",
+            "already_used": "This code has already been used.",
+            "daily_limit_reached": "The customer has used up today's discounts.",
+            "unknown_error": "Something went wrong. Try again."
+        },
         "wake_lock": {
             "title": "The screen may turn off",
             "unsupported": "This browser cannot keep the screen on. Set a longer screen timeout in your device settings.",

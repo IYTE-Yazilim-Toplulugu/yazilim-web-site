@@ -11,7 +11,7 @@ export default async function IsletmePage() {
 
     return (
         <main className="min-h-screen px-4 pt-20 pb-8">
-            <SectionHeader title={t("title")} subtitle={t("subtitle")} />
+            <SectionHeader title={t("title")} />
             <QrSessionScreen />
         </main>
     );

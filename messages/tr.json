@@ -254,6 +254,37 @@
         "loading": "Yükleniyor",
         "qr_label": "Müşterinin okutacağı QR kod",
         "time_left": "Kalan süre",
+        "scanned": {
+            "title": "Müşteri kodu okuttu",
+            "customer": "Müşteri",
+            "school_number": "Okul no",
+            "discount": "İndirim",
+            "compare": "Kod, müşterinin telefonundakiyle aynıysa onaylayın.",
+            "confirm": "Onayla",
+            "cancel": "İptal",
+            "not_confirmed": "Onay verilemedi",
+            "unverified": "Onay doğrulanamadı"
+        },
+        "confirmed": {
+            "title": "İndirim onaylandı",
+            "next": "Birazdan yeni QR açılacak."
+        },
+        "error": {
+            "title": "QR gösterilemiyor",
+            "retry": "Tekrar dene",
+            "auto_retry": "Birkaç saniyede bir kendiliğinden yeniden denenir."
+        },
+        "errors": {
+            "network_error": "Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin.",
+            "not_authenticated": "Girişiniz sona ermiş. Yeniden giriş yapın.",
+            "not_merchant": "Bu hesap bir işletme hesabı değil.",
+            "wrong_restaurant": "Bu işlem başka bir işletmeye ait.",
+            "token_not_found": "Bu kod artık geçerli değil. Yeni bir QR açın.",
+            "token_expired": "Kodun süresi doldu. Yeni bir QR açın.",
+            "already_used": "Bu kod daha önce kullanılmış.",
+            "daily_limit_reached": "Müşteri bugünkü indirim hakkını doldurmuş.",
+            "unknown_error": "Beklenmeyen bir sorun oluştu. Yeniden deneyin."
+        },
         "wake_lock": {
             "title": "Ekran kendiliğinden kapanabilir",
             "unsupported": "Bu tarayıcı ekranı açık tutamıyor. Cihaz ayarlarından ekranın kapanma süresini uzatın.",

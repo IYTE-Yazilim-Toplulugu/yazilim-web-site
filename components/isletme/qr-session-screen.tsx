@@ -1,62 +1,77 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import { useTranslations } from "next-intl";
-import { Loader2, TriangleAlert } from "lucide-react";
-import QRCode from "react-qr-code";
+import { TriangleAlert } from "lucide-react";
+import { ConfirmedView, ErrorView, QrView, ScannedView } from "@/components/isletme/session-views";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { QrSession } from "@/types/types_qr";
-import { createQrSession } from "@/utils/isletme_client_util";
-import { formatSeconds, remainingSeconds } from "@/utils/qr_countdown_util";
+import { confirmQrSession, createQrSession, errorCode } from "@/utils/isletme_client_util";
+import { pollSession } from "@/utils/isletme_poll_util";
+import { initialState, isTransient, nextState } from "@/utils/isletme_state_util";
 
 // İndirim seçme ekranı henüz yok; sözleşmedeki örnek değer.
 const DISCOUNT_ID = 12;
+const RESULT_MS = 5000;
+const RETRY_MS = 10_000;
 
 export default function QrSessionScreen() {
     const t = useTranslations("isletme");
     const wakeLock = useWakeLock();
-    // null: oturum yok (ilk açılış ya da süresi doldu), yenisi isteniyor.
-    const [session, setSession] = useState<QrSession | null>(null);
-    const [totalSeconds, setTotalSeconds] = useState(0);
-    const [secondsLeft, setSecondsLeft] = useState(0);
+    // Hangi durumdan hangisine geçileceği isletme_state_util'de; burada yalnızca olanlar bildirilir.
+    const [state, dispatch] = useReducer(nextState, initialState);
 
     // 1) Oturum yoksa yeni oturum al.
     useEffect(() => {
-        if (session) return;
+        if (state.name !== "loading") return;
 
         // Yanıt gelmeden sayfadan çıkılırsa eski yanıtı yok say.
         let ignore = false;
-        createQrSession(DISCOUNT_ID).then((newSession) => {
-            if (ignore) return;
-            const total = remainingSeconds(newSession.expires_at, Date.now());
-            setSession(newSession);
-            setTotalSeconds(total);
-            setSecondsLeft(total);
-        });
+        createQrSession(DISCOUNT_ID).then(
+            (session) => {
+                if (!ignore) dispatch({ type: "created", session, now: Date.now() });
+            },
+            (error) => {
+                if (!ignore) dispatch({ type: "createFailed", code: errorCode(error) });
+            }
+        );
         return () => {
             ignore = true;
         };
-    }, [session]);
+    }, [state.name]);
 
-    // 2) Oturum varsa geri say; süre bitince oturumu sil, 1. adım yenisini alır.
+    // 2) QR ya da müşteri ekrandayken oturumun durumunu sunucuya sor.
+    const polledId = state.name === "waiting" || state.name === "scanned" ? state.session.session_id : null;
+    const endsAt = state.name === "waiting" ? state.endsAt : null;
     useEffect(() => {
-        if (!session) return;
+        if (!polledId) return;
+        return pollSession(
+            polledId,
+            endsAt,
+            (status) => dispatch({ type: "status", sessionId: polledId, status, now: Date.now() }),
+            (error) => dispatch({ type: "pollFailed", sessionId: polledId, code: errorCode(error), now: Date.now() })
+        );
+    }, [polledId, endsAt]);
 
-        const tick = () => {
-            const left = remainingSeconds(session.expires_at, Date.now());
-            setSecondsLeft(left);
-            if (left === 0) setSession(null);
-        };
-        const interval = setInterval(tick, 1000);
-        // Arka plandaki sekmede sayaç yavaşlar; geri dönünce beklemeden güncelle.
-        document.addEventListener("visibilitychange", tick);
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener("visibilitychange", tick);
-        };
-    }, [session]);
+    // 3) Sonucu biraz göster, sonra yeni QR'a dön.
+    useEffect(() => {
+        if (state.name !== "confirmed") return;
+        const timer = setTimeout(() => dispatch({ type: "restart" }), RESULT_MS);
+        return () => clearTimeout(timer);
+    }, [state.name]);
+
+    // 4) Geçici hatada başında kimse olmasa da ekran kendini toparlasın.
+    const canRetry = state.name === "error" && isTransient(state.code);
+    useEffect(() => {
+        if (!canRetry) return;
+        const timer = setTimeout(() => dispatch({ type: "restart" }), RETRY_MS);
+        return () => clearTimeout(timer);
+    }, [canRetry]);
+
+    const confirm = async (sessionId: string) => {
+        const status = await confirmQrSession(sessionId);
+        dispatch({ type: "status", sessionId, status, now: Date.now() });
+    };
 
     return (
         <div className="mx-auto flex w-full max-w-md flex-col gap-4">
@@ -68,41 +83,29 @@ export default function QrSessionScreen() {
                 </Alert>
             )}
 
+            {/* Ekran okuyucu, ekran değişince bunu sesli söyler. */}
+            <p role="status" className="sr-only">
+                {(state.name === "scanned" || state.name === "confirmed") && t(`${state.name}.title`)}
+            </p>
+
             <Card className="w-full">
                 <CardContent className="flex flex-col items-center gap-4 p-6">
-                    {/* Koyu temada da okunabilsin diye arka plan hep beyaz. */}
-                    <div className="flex aspect-square w-full max-w-80 items-center justify-center rounded-lg bg-white p-4">
-                        {session ? (
-                            <QRCode
-                                value={session.qr_url}
-                                level="M"
-                                className="h-full w-full"
-                                role="img"
-                                aria-label={t("qr_label")}
-                            />
-                        ) : (
-                            <Loader2 className="h-8 w-8 animate-spin text-bite-tongue" aria-label={t("loading")} />
-                        )}
-                    </div>
-
-                    <div className="text-center">
-                        <p className="text-sm text-muted-foreground">{t("code")}</p>
-                        <p className="text-4xl font-bold tracking-widest text-bite-tongue">
-                            {session?.session_code ?? "----"}
-                        </p>
-                    </div>
-
-                    <div className="flex w-full items-center gap-3">
-                        <Progress
-                            value={totalSeconds ? (secondsLeft / totalSeconds) * 100 : 0}
-                            className="h-2"
-                            indicatorClassName="bg-bite-tongue"
-                            aria-hidden
+                    {(state.name === "loading" || state.name === "waiting") && <QrView state={state} />}
+                    {state.name === "scanned" && (
+                        <ScannedView
+                            state={state}
+                            onConfirm={() => confirm(state.session.session_id)}
+                            onCancel={() => dispatch({ type: "restart" })}
                         />
-                        <span role="timer" aria-label={t("time_left")} className="font-semibold tabular-nums">
-                            {formatSeconds(secondsLeft)}
-                        </span>
-                    </div>
+                    )}
+                    {state.name === "confirmed" && <ConfirmedView />}
+                    {state.name === "error" && (
+                        <ErrorView
+                            code={state.code}
+                            autoRetry={canRetry}
+                            onRetry={() => dispatch({ type: "restart" })}
+                        />
+                    )}
                 </CardContent>
             </Card>
         </div>
