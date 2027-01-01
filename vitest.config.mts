@@ -4,6 +4,8 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   plugins: [tsconfigPaths()],
+  // Next.js gibi: .tsx dosyalarında React import etmek gerekmesin.
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: {
       "server-only": fileURLToPath(
