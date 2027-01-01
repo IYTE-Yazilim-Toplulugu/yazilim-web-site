@@ -13,14 +13,14 @@ Sunucu: FastAPI modülü (`qr-api/`). Kimlik: her istekte `Authorization: Bearer
 - QR içeriği yalnızca `…/orange-tick/qr?t=<token>`; kullanıcı bilgisi yok.
 - Token 32 bayt rastgele; veritabanında yalnızca hash'i.
 - Her çağrıda FastAPI JWT'yi doğrular (algoritma, `iss`, `aud=authenticated`), ardından rol/restoran eşleşmesini kontrol eder. Bearer yok/geçersiz → `401 not_authenticated`; yanlış rol/restoran → `403`.
-- Süre: `expires_at` sunucu saatiyle; öneri 60–120 sn (karar bekliyor).
+- Süre: 60 sn. `expires_at` sunucu saatiyle; istemci geri sayımı `expires_in` (kalan saniye) ile yapar, cihaz saatini `expires_at` ile karşılaştırmaz.
 
 ## 1. Oturum oluştur (işletme)
 `POST /qr/sessions`
 İstek: `{ "discount_id": 12 }`
 Yanıt:
 ```json
-{ "session_id": "…", "qr_url": "https://…/orange-tick/qr?t=…", "session_code": "K7P2", "expires_at": "2026-12-20T12:01:00Z" }
+{ "session_id": "…", "qr_url": "https://…/orange-tick/qr?t=…", "session_code": "K7P2", "expires_at": "2026-12-20T12:01:00Z", "expires_in": 60 }
 ```
 
 ## 2. Oturum durumu (işletme, polling)
@@ -53,6 +53,6 @@ Yanıt: `{ "status": "scanned" | "confirmed" | "expired" }`
 `not_authenticated` (401), `not_special`, `not_merchant`, `wrong_restaurant`, `token_not_found`, `token_expired`, `already_used`, `daily_limit_reached`, `invalid_request`
 
 ## Açık sorular
-1. Token ömrü 60 mı 120 sn mi? Giriş yönlendirmesi süreyi tüketirse ilk taramada token kullanıcıya bağlanıp uzatılsın mı?
+1. Giriş yönlendirmesi süreyi tüketirse ilk taramada token kullanıcıya bağlanıp uzatılsın mı?
 2. Günlük limit gün sınırı `Europe/Istanbul`'a göre mi hesaplanacak? (öneri: evet)
 3. Reddetme (`cancelled`) bu sürümde var mı?
